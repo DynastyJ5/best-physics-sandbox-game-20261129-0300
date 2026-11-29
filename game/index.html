@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #1b2a41; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; }
+  #stage { position: relative; width: 1280px; height: 720px; }
+  canvas { display: block; width: 1280px; height: 720px; cursor: crosshair; }
+  .bar { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px; z-index: 5; }
+  #topbar { top: 0; height: 52px; background: linear-gradient(180deg, rgba(16,28,48,.92), rgba(16,28,48,.55) 70%, rgba(16,28,48,0)); color: #fff; }
+  #topbar .logo { font-size: 26px; font-weight: 900; letter-spacing: 1px; color: #ffd94d; text-shadow: 0 2px 0 #7a4d00, 0 3px 8px rgba(0,0,0,.5); }
+  #topbar .logo span { color: #7ee0ff; }
+  #topbar .sub { font-size: 12px; color: #cfe6ff; opacity: .85; margin-left: 2px; }
+  #topbar .spacer { flex: 1; }
+  .btn { border: 2px solid rgba(255,255,255,.35); background: rgba(20,40,66,.85); color: #fff; font: 700 14px "Trebuchet MS", sans-serif; padding: 7px 12px; border-radius: 10px; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .btn:hover { background: rgba(46,90,140,.9); }
+  .btn.on { background: #ffd94d; color: #3a2a00; border-color: #ffef9e; }
+  .btn.play { background: #37b24d; border-color: #8ce99a; font-size: 15px; padding: 7px 16px; }
+  .btn.play.paused { background: #f08c00; border-color: #ffd8a8; }
+  #goals { position: absolute; top: 60px; left: 12px; z-index: 5; background: rgba(16,28,48,.78); border: 2px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 12px; color: #fff; width: 228px; }
+  #goals h3 { font-size: 13px; letter-spacing: 1px; color: #ffd94d; margin-bottom: 6px; }
+  #goals .goal { font-size: 13px; line-height: 1.35; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.14); }
+  #goals .goal:first-of-type { border-top: none; }
+  #goals .goal .stars { color: #ffd94d; font-size: 14px; letter-spacing: 2px; }
+  #goals .goal.done { color: #b2f2bb; }
+  #toast { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; background: rgba(16,28,48,.9); color: #ffd94d; border: 2px solid #ffd94d; border-radius: 12px; padding: 8px 18px; font-size: 16px; font-weight: 800; display: none; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  #toolbar { bottom: 0; height: 84px; background: linear-gradient(0deg, rgba(16,28,48,.94), rgba(16,28,48,.6) 75%, rgba(16,28,48,0)); align-items: flex-end; padding-bottom: 10px; }
+  #toolbar .group { display: flex; gap: 6px; align-items: center; background: rgba(10,20,36,.72); border: 2px solid rgba(255,255,255,.22); border-radius: 12px; padding: 6px; }
+  #toolbar .group .lbl { color: #9cc3e8; font-size: 10px; font-weight: 800; letter-spacing: 1px; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .tool { width: 56px; border: 2px solid rgba(255,255,255,.3); background: #243b5c; color: #fff; border-radius: 10px; padding: 5px 2px 4px; cursor: pointer; text-align: center; font: 700 11px "Trebuchet MS", sans-serif; line-height: 1.15; }
+  .tool .ic { font-size: 22px; display: block; line-height: 1; }
+  .tool:hover { background: #33507c; }
+  .tool.on { background: #ffd94d; color: #3a2a00; border-color: #ffef9e; }
+  .tool small { display: block; font-size: 9px; opacity: .8; font-weight: 400; }
+  #toolbar .sliders { display: flex; flex-direction: column; gap: 4px; color: #cfe6ff; font-size: 11px; font-weight: 700; }
+  #toolbar .sliders label { display: flex; align-items: center; gap: 6px; }
+  #toolbar input[type=range] { width: 96px; accent-color: #ffd94d; }
+  #hint { position: absolute; bottom: 96px; right: 12px; z-index: 5; color: #fff; background: rgba(16,28,48,.6); border-radius: 8px; padding: 5px 9px; font-size: 12px; }
+  #score { position: absolute; top: 60px; right: 12px; z-index: 5; background: rgba(16,28,48,.78); border: 2px solid rgba(255,255,255,.25); border-radius: 12px; padding: 8px 12px; color: #fff; font-size: 14px; text-align: right; }
+  #score b { color: #ffd94d; font-size: 20px; }
+  #score .lbl { font-size: 11px; color: #9cc3e8; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="topbar" class="bar">
+    <div class="logo">TUMBLE<span>WORKS</span></div>
+    <div class="sub">build it &middot; break it &middot; physics sandbox</div>
+    <div class="spacer"></div>
+    <button class="btn" id="btn-scene" title="Load a preset scene">Scenes &#9662;</button>
+    <button class="btn" id="btn-sound" title="Toggle sound">&#128266; Sound</button>
+    <button class="btn" id="btn-clear" title="Clear everything">Clear</button>
+    <button class="btn" id="btn-reset" title="Rebuild the current scene">Reset</button>
+    <button class="btn play paused" id="btn-play" title="Run / pause the physics">&#9654; Play</button>
+  </div>
+  <div id="goals">
+    <h3>&#9733; CHALLENGES</h3>
+    <div class="goal" id="goal-tower"><span class="stars">&#9734;</span> Topple the Tower — knock the red crown off its perch</div>
+    <div class="goal" id="goal-bridge"><span class="stars">&#9734;</span> Bridge the Gap — roll a ball across to the far side</div>
+    <div class="goal" id="goal-basket"><span class="stars">&#9734;</span> Basket Shot — drop a ball in the hoop</div>
+  </div>
+  <div id="score"><div class="lbl">CHAOS SCORE</div><b id="score-val">0</b><div class="lbl" id="parts-val">0 parts built</div></div>
+  <div id="toast"></div>
+  <div id="hint">Drag to build &middot; Scroll: zoom part size &middot; Right-click: erase &middot; Space: play/pause</div>
+  <div id="toolbar" class="bar">
+    <div class="group"><span class="lbl">BUILD</span>
+      <button class="tool on" data-tool="ball"><span class="ic">&#9899;</span>Ball<small>bounce</small></button>
+      <button class="tool" data-tool="box"><span class="ic">&#9632;</span>Box<small>crate</small></button>
+      <button class="tool" data-tool="beam"><span class="ic">&#9473;</span>Beam<small>drag 2 pts</small></button>
+      <button class="tool" data-tool="wheel"><span class="ic">&#9784;</span>Wheel<small>motor</small></button>
+      <button class="tool" data-tool="spring"><span class="ic">&#123;</span>Spring<small>drag 2 pts</small></button>
+      <button class="tool" data-tool="rope"><span class="ic">&#8767;</span>Rope<small>drag 2 pts</small></button>
+      <button class="tool" data-tool="pin"><span class="ic">&#128204;</span>Pin<small>anchor</small></button>
+      <button class="tool" data-tool="bomb"><span class="ic">&#128163;</span>Bomb<small>boom</small></button>
+      <button class="tool" data-tool="fan"><span class="ic">&#127744;</span>Fan<small>wind</small></button>
+      <button class="tool" data-tool="erase"><span class="ic">&#129529;</span>Erase<small>remove</small></button>
+    </div>
+    <div class="group"><span class="lbl">WORLD</span>
+      <div class="sliders">
+        <label>Gravity <input type="range" id="sl-gravity" min="0" max="200" value="100"></label>
+        <label>Wind <input type="range" id="sl-wind" min="-100" max="100" value="0"></label>
+      </div>
+      <button class="tool on" data-tool="motor" id="btn-motor"><span class="ic">&#9889;</span>Motor<small>wheels on</small></button>
+      <button class="tool" data-tool="boom" id="btn-boom"><span class="ic">&#128165;</span>Blast<small>click to boom</small></button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
